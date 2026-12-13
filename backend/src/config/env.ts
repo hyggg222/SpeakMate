@@ -36,8 +36,8 @@ export const config = {
     internalApiKey: process.env.INTERNAL_API_KEY || '',
     // LiveKit credentials
     livekitUrl: process.env.LIVEKIT_URL || 'wss://speakmate-yu7nfde8.livekit.cloud',
-    livekitApiKey: process.env.LIVEKIT_API_KEY || 'APItNUc8VAU8Frg',
-    livekitApiSecret: process.env.LIVEKIT_API_SECRET || 'V7RaxJa5U57VVz2xj8WhfMdeZ5DQSZfgIDbpqRiUgqcA',
+    livekitApiKey: process.env.LIVEKIT_API_KEY || '',
+    livekitApiSecret: process.env.LIVEKIT_API_SECRET || '',
 };
 
 // Simple validation

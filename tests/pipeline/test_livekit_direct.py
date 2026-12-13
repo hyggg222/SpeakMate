@@ -7,8 +7,8 @@ from livekit import api, rtc
 
 # --- Configuration ---
 LIVEKIT_URL = "wss://speakmate-yu7nfde8.livekit.cloud"
-LIVEKIT_API_KEY = "APItNUc8VAU8Frg"
-LIVEKIT_API_SECRET = "V7RaxJa5U57VVz2xj8WhfMdeZ5DQSZfgIDbpqRiUgqcA"
+LIVEKIT_API_KEY = os.getenv("LIVEKIT_API_KEY", "")
+LIVEKIT_API_SECRET = os.getenv("LIVEKIT_API_SECRET", "")
 AUDIO_FILE = r"dia2\example_prefix1.wav"
 ROOM_NAME = "test-room-direct"
 USER_IDENTITY = "python-test-client"

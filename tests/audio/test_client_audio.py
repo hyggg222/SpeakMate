@@ -10,8 +10,8 @@ if sys.platform == 'win32':
     asyncio.set_event_loop_policy(asyncio.WindowsSelectorEventLoopPolicy())
 
 LIVEKIT_URL = os.getenv("LIVEKIT_URL", "wss://speakmate-yu7nfde8.livekit.cloud")
-LIVEKIT_API_KEY = os.getenv("LIVEKIT_API_KEY", "APItNUc8VAU8Frg")
-LIVEKIT_API_SECRET = os.getenv("LIVEKIT_API_SECRET", "V7RaxJa5U57VVz2xj8WhfMdeZ5DQSZfgIDbpqRiUgqcA")
+LIVEKIT_API_KEY = os.getenv("LIVEKIT_API_KEY", "")
+LIVEKIT_API_SECRET = os.getenv("LIVEKIT_API_SECRET", "")
 
 # The audio file the user wants to test
 AUDIO_FILE = r"d:\SpeakMate\sample_voice\sample1\voice1.wav"

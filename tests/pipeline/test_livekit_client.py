@@ -6,8 +6,8 @@ import json
 
 # Replace with your actual LiveKit API Key and Secret
 LIVEKIT_URL = os.getenv("LIVEKIT_URL", "wss://speakmate-yu7nfde8.livekit.cloud")
-LIVEKIT_API_KEY = os.getenv("LIVEKIT_API_KEY", "APItNUc8VAU8Frg")
-LIVEKIT_API_SECRET = os.getenv("LIVEKIT_API_SECRET", "V7RaxJa5U57VVz2xj8WhfMdeZ5DQSZfgIDbpqRiUgqcA")
+LIVEKIT_API_KEY = os.getenv("LIVEKIT_API_KEY", "")
+LIVEKIT_API_SECRET = os.getenv("LIVEKIT_API_SECRET", "")
 
 async def main():
     print("Connecting to LiveKit...")
