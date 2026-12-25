@@ -3,7 +3,7 @@ import { config } from './env';
 
 const HTTP_OPTIONS = { timeout: 30000 };
 
-export const GEMINI_MODEL = 'gemini-2.5-flash';
+export const GEMINI_MODEL = 'gemini-3.5-flash-lite';
 
 /**
  * Default safety settings for all Gemini LLM calls.

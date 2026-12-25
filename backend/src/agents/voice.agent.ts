@@ -1,7 +1,7 @@
 import { LlmService } from '../services/llm.service';
 import { TranscriptionService } from '../services/transcription.service';
 import { PromptService, Lang } from '../services/prompt.service';
-import { getGenAI, SAFETY_SETTINGS } from '../config/genai';
+import { getGenAI, GEMINI_MODEL, SAFETY_SETTINGS } from '../config/genai';
 import { config } from '../config/env';
 import { sanitizePlaceholders } from '../utils/sanitize';
 
@@ -227,7 +227,7 @@ export class VoiceAgent {
 
         try {
             const res = await getGenAI().models.generateContent({
-                model: 'gemini-2.5-flash',
+                model: GEMINI_MODEL,
                 contents: [{ role: 'user', parts: [{ text: prompt }] }],
                 config: {
                     responseMimeType: 'application/json',
