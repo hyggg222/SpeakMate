@@ -1,0 +1,6 @@
+npm run build --workspace=@speakmate/contracts
+npm run typecheck --workspace=backend
+npm test --workspace=backend
+npm run typecheck --workspace=frontend
+npm test --workspace=frontend
+npm run build --workspace=frontend

@@ -1,4 +1,5 @@
 import { FullScenarioContext, EvaluationRubric } from '../types/api.contracts';
+import type { Feedback, ReviewInput } from '@/lib/drill/types';
 import { createClient } from '@/lib/supabase/client';
 import type { AuthChangeEvent, Session } from '@supabase/supabase-js';
 
@@ -752,6 +753,44 @@ export const apiClient = {
         }
         const json = await res.json();
         return json.data;
+    },
+
+    // ----------------------------------------------------------------
+    // Interview Drill
+    // ----------------------------------------------------------------
+
+    // Transcribes a recorded drill answer via the backend.
+    async drillTranscribe(audio: Blob): Promise<string> {
+        const authHeaders = await getAuthHeaders();
+        const formData = new FormData();
+        formData.append('audio', audio);
+
+        const res = await fetch(`${API_BASE_URL}/practice/drill/transcribe`, {
+            method: 'POST',
+            headers: { ...authHeaders },
+            body: formData,
+        });
+        if (!res.ok) {
+            const errBody = await res.json().catch(() => ({}));
+            throw new Error(errBody.error || `Transcribe failed [${res.status}]`);
+        }
+        const json = await res.json();
+        return json.transcript;
+    },
+
+    // Reviews a drill transcript and returns structured feedback.
+    async drillReview(input: ReviewInput): Promise<Feedback> {
+        const authHeaders = await getAuthHeaders();
+        const res = await fetch(`${API_BASE_URL}/practice/drill/review`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', ...authHeaders },
+            body: JSON.stringify(input),
+        });
+        if (!res.ok) {
+            const errBody = await res.json().catch(() => ({}));
+            throw new Error(errBody.error || `Review failed [${res.status}]`);
+        }
+        return await res.json();
     },
 
     // ----------------------------------------------------------------
