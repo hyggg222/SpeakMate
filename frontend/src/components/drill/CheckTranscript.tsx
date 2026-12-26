@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useLanguage } from "@/context/LanguageContext";
 import type { Audio, Deps } from "@/lib/drill/types";
 
@@ -18,22 +18,35 @@ export function CheckTranscript(p: Props) {
   const [transcribeError, setTranscribeError] = useState("");
   const [reviewError, setReviewError] = useState("");
   const [busy, setBusy] = useState(false);
+  const started = useRef<Audio | null>(null);
+  const alive = useRef(true);
+
+  useEffect(() => {
+    alive.current = true;
+    return () => {
+      alive.current = false;
+    };
+  }, []);
 
   const run = useCallback(async () => {
     setTranscribeError("");
     setReviewError("");
     try {
       const result = await transcribe(audio);
+      if (!alive.current) return;
       setText(result.transcript);
       setLoaded(true);
     } catch {
+      if (!alive.current) return;
       setTranscribeError(t("drill.check.transcribeFailed"));
     }
   }, [audio, transcribe, t]);
 
   useEffect(() => {
+    if (started.current === audio) return;
+    started.current = audio;
     void run();
-  }, [run]);
+  }, [audio, run]);
 
   async function submit() {
     setReviewError("");

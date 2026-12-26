@@ -52,33 +52,45 @@ export function DrillApp({ deps }: { deps: Deps }) {
 
   useEffect(() => {
     let alive = true;
-    sync.start().then((replaced) => {
-      if (!alive || !replaced) return;
-      refresh();
-      setScreen((s) => {
-        if (store.profile()) return s.kind === "profile" ? { kind: "library" } : s;
-        return { kind: "profile" };
-      });
-    });
-    return () => {
-      alive = false;
-    };
-  }, [sync, store]);
+    let starting = false;
 
-  useEffect(() => {
-    let alive = true;
-    deps.listStories().then(
-      (list) => {
-        if (alive) setStories(list);
-      },
-      () => {
-        if (alive) setStories([]);
-      },
-    );
+    const loadStories = () => {
+      deps.listStories().then(
+        (list) => {
+          if (alive) setStories(list);
+        },
+        () => {
+          if (alive) setStories([]);
+        },
+      );
+    };
+
+    const startSync = () => {
+      if (sync.confirmed() || starting) return;
+      starting = true;
+      sync.start().then((replaced) => {
+        starting = false;
+        if (!alive || !replaced) return;
+        refresh();
+        setScreen((s) => {
+          if (store.profile()) return s.kind === "profile" ? { kind: "library" } : s;
+          return { kind: "profile" };
+        });
+      });
+    };
+
+    startSync();
+    loadStories();
+    const unsubscribe = deps.onSignIn(() => {
+      startSync();
+      loadStories();
+    });
+
     return () => {
       alive = false;
+      unsubscribe();
     };
-  }, [deps.listStories]);
+  }, [sync, store, deps.listStories, deps.onSignIn]);
 
   const last = (q: Question) => store.takes(q.id).at(-1);
 

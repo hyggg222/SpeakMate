@@ -88,6 +88,8 @@ export function createSyncedStorage(
   return {
     getItem: (key: string) => storage.getItem(key),
 
+    confirmed: () => confirmedOwner !== null,
+
     setItem(key: string, value: string) {
       storage.setItem(key, value);
       if (key !== KEY) return;

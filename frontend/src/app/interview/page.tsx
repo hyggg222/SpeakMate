@@ -1,5 +1,6 @@
 "use client";
 
+import type { AuthChangeEvent, Session } from "@supabase/supabase-js";
 import dynamic from "next/dynamic";
 import Sidebar from "@/components/dashboard/Sidebar";
 import Topbar from "@/components/dashboard/Topbar";
@@ -7,6 +8,7 @@ import type { Deps } from "@/lib/drill/types";
 import { apiClient } from "@/lib/apiClient";
 import { readPdf } from "@/lib/drill/pdf";
 import { browserRecorder } from "@/lib/drill/recorder";
+import { createClient } from "@/lib/supabase/client";
 
 const DrillApp = dynamic(() => import("@/components/drill/DrillApp").then((m) => m.DrillApp), {
   ssr: false,
@@ -28,6 +30,16 @@ const deps: Deps = {
   },
   saveState: async (data, ownerId) => {
     await apiClient.drillSaveState(data, ownerId);
+  },
+  onSignIn: (cb) => {
+    const { data } = createClient().auth.onAuthStateChange(
+      (event: AuthChangeEvent, session: Session | null) => {
+        if (session && (event === "SIGNED_IN" || event === "INITIAL_SESSION")) {
+          cb();
+        }
+      },
+    );
+    return () => data.subscription.unsubscribe();
   },
 };
 

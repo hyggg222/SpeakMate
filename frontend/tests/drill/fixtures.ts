@@ -55,6 +55,7 @@ export function fakes(
       userId: "u1",
     })),
     saveState: vi.fn(async () => {}),
+    onSignIn: vi.fn((_cb: () => void) => () => {}),
   } satisfies Deps;
   return deps;
 }

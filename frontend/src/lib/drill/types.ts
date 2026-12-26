@@ -87,5 +87,6 @@ export type Deps = {
   compareStory: (storyId: string, transcript: string) => Promise<StoryCompare>;
   loadState: () => Promise<{ data: unknown | null; userId: string }>;
   saveState: (data: unknown, ownerId: string) => Promise<void>;
+  onSignIn: (cb: () => void) => () => void;
   demo?: boolean;
 };

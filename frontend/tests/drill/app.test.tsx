@@ -1,8 +1,10 @@
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { StrictMode } from "react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { DrillApp } from "@/components/drill/DrillApp";
 import { Answer } from "@/components/drill/Answer";
+import { CheckTranscript } from "@/components/drill/CheckTranscript";
 import { LanguageProvider } from "@/context/LanguageContext";
 import { fakes } from "./fixtures";
 
@@ -637,5 +639,103 @@ describe("DrillApp", () => {
     expect(await screen.findByRole("heading", { name: "Profile" })).toBeInTheDocument();
     expect(screen.getByLabelText("Resume")).toHaveValue("");
     expect(screen.queryByRole("button", { name: "Library" })).toBeNull();
+  });
+
+  it("retries sync and reloads stories when onSignIn fires after a failed start", async () => {
+    const user = userEvent.setup();
+    const deps = fakes();
+    let signInCb: (() => void) | undefined;
+    const unsubscribe = vi.fn();
+    deps.onSignIn.mockImplementation((cb) => {
+      signInCb = cb;
+      return unsubscribe;
+    });
+    deps.loadState
+      .mockRejectedValueOnce(new Error("401"))
+      .mockResolvedValueOnce({ data: null, userId: "u1" });
+    deps.listStories
+      .mockRejectedValueOnce(new Error("401"))
+      .mockResolvedValueOnce([{ id: "s1", title: "Redis outage" }]);
+
+    const { unmount } = renderApp(deps);
+    await waitFor(() => expect(deps.loadState).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(deps.listStories).toHaveBeenCalledTimes(1));
+
+    await saveResume(user);
+    await user.type(screen.getByLabelText("Question"), "Tell me about an outage");
+    await user.click(screen.getByRole("button", { name: "Add question" }));
+    await user.click(screen.getByRole("button", { name: "Practise: Tell me about an outage" }));
+    expect(await screen.findByRole("link", { name: "No stories yet" })).toBeInTheDocument();
+
+    expect(signInCb).toBeTypeOf("function");
+    act(() => {
+      signInCb?.();
+    });
+
+    await waitFor(() => expect(deps.loadState).toHaveBeenCalledTimes(2));
+    const select = await screen.findByLabelText("Your story");
+    expect(within(select).getByRole("option", { name: "Redis outage" })).toBeInTheDocument();
+
+    unmount();
+    expect(unsubscribe).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not call loadState again when onSignIn fires after a successful start", async () => {
+    const deps = fakes();
+    let signInCb: (() => void) | undefined;
+    deps.onSignIn.mockImplementation((cb) => {
+      signInCb = cb;
+      return () => {};
+    });
+    deps.loadState.mockResolvedValueOnce({
+      data: {
+        profile: { resume: "Server resume", updatedAt: "2026-12-26T00:00:00.000Z" },
+        folders: [],
+        questions: [],
+        takes: [],
+      },
+      userId: "u1",
+    });
+
+    renderApp(deps);
+    expect(await screen.findByRole("heading", { name: "Library" })).toBeInTheDocument();
+    expect(deps.loadState).toHaveBeenCalledTimes(1);
+
+    act(() => {
+      signInCb?.();
+    });
+
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(deps.loadState).toHaveBeenCalledTimes(1);
+  });
+
+  it("transcribes once per recording inside React StrictMode and retries on Retry", async () => {
+    const user = userEvent.setup();
+    const audio = { blob: new Blob(["a"]), seconds: 2 };
+    const transcribe = vi
+      .fn()
+      .mockRejectedValueOnce(new Error("down"))
+      .mockResolvedValueOnce({ transcript: "fixed answer" });
+
+    render(
+      <StrictMode>
+        <LanguageProvider>
+          <CheckTranscript
+            audio={audio}
+            transcribe={transcribe}
+            onSubmit={async () => {}}
+            onAgain={() => {}}
+          />
+        </LanguageProvider>
+      </StrictMode>,
+    );
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(/Transcription failed/);
+    expect(transcribe).toHaveBeenCalledTimes(1);
+
+    await user.click(screen.getByRole("button", { name: "Retry" }));
+    expect(await screen.findByLabelText("Transcript")).toHaveValue("fixed answer");
+    expect(transcribe).toHaveBeenCalledTimes(2);
   });
 });
