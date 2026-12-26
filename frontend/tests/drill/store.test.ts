@@ -116,4 +116,41 @@ describe("store", () => {
     expect(s.questions(f.id)).toEqual([]);
     expect(s.takes(q.id)).toEqual([]);
   });
+
+  it("saves and clears storyId on a question across reloads", () => {
+    const s = createStore(localStorage);
+    const q = s.addQuestion("general", "Tell me about an outage")!;
+    s.setStory(q.id, "s1");
+    expect(createStore(localStorage).questions("general")[0].storyId).toBe("s1");
+    s.setStory(q.id, undefined);
+    expect(createStore(localStorage).questions("general")[0].storyId).toBeUndefined();
+  });
+
+  it("saves and clears storyTitle alongside storyId", () => {
+    const s = createStore(localStorage);
+    const q = s.addQuestion("general", "Tell me about an outage")!;
+    s.setStory(q.id, "s1", "Redis outage");
+    const saved = createStore(localStorage).questions("general")[0];
+    expect(saved.storyId).toBe("s1");
+    expect(saved.storyTitle).toBe("Redis outage");
+    s.setStory(q.id, undefined);
+    const cleared = createStore(localStorage).questions("general")[0];
+    expect(cleared.storyId).toBeUndefined();
+    expect(cleared.storyTitle).toBeUndefined();
+  });
+
+  it("loads old saved questions without storyId", () => {
+    localStorage.setItem(
+      "speakmate:drill:v1",
+      JSON.stringify({
+        profile: { resume: "Intern", updatedAt: "2026-01-01T00:00:00.000Z" },
+        folders: [],
+        questions: [{ id: "q1", folderId: "general", text: "Why Shopee?" }],
+        takes: [],
+      }),
+    );
+    const [q] = createStore(localStorage).questions("general");
+    expect(q.text).toBe("Why Shopee?");
+    expect(q.storyId).toBeUndefined();
+  });
 });

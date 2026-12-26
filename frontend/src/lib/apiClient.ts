@@ -742,10 +742,13 @@ export const apiClient = {
 
     async compareWithStoryBank(storyId: string, sessionId: string | null, transcript: string): Promise<any> {
         const authHeaders = await getAuthHeaders();
+        const body = typeof sessionId === 'string'
+            ? { storyId, sessionId, transcript }
+            : { storyId, transcript };
         const res = await fetch(`${API_BASE_URL}/storybank/compare`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json', ...authHeaders, ...getLangHeader() },
-            body: JSON.stringify({ storyId, sessionId, transcript }),
+            body: JSON.stringify(body),
         });
         if (!res.ok) {
             const errBody = await res.text();
@@ -789,6 +792,36 @@ export const apiClient = {
         if (!res.ok) {
             const errBody = await res.json().catch(() => ({}));
             throw new Error(errBody.error || `Review failed [${res.status}]`);
+        }
+        return await res.json();
+    },
+
+    // Loads the saved drill state document for the signed-in user.
+    async drillGetState(): Promise<{ data: unknown | null; updatedAt: string | null; userId: string }> {
+        const authHeaders = await getAuthHeaders();
+        const res = await fetch(`${API_BASE_URL}/practice/drill/state`, {
+            headers: { ...authHeaders },
+        });
+        if (!res.ok) {
+            const errBody = await res.json().catch(() => ({}));
+            throw new Error(errBody.error || `Load state failed [${res.status}]`);
+        }
+        return await res.json();
+    },
+
+    // Saves the drill state document for the signed-in user.
+    async drillSaveState(data: unknown, ownerId: string): Promise<{ updatedAt: string }> {
+        const authHeaders = await getAuthHeaders();
+        const res = await fetch(`${API_BASE_URL}/practice/drill/state`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json', ...authHeaders },
+            body: JSON.stringify({ data, ownerId }),
+        });
+        if (!res.ok) {
+            const errBody = await res.json().catch(() => ({}));
+            const err = new Error(errBody.error || `Save state failed [${res.status}]`) as Error & { status?: number };
+            err.status = res.status;
+            throw err;
         }
         return await res.json();
     },

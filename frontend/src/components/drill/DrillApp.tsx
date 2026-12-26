@@ -1,17 +1,20 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useLanguage } from "@/context/LanguageContext";
 import { best, ready, total } from "@/lib/drill/framework";
 import { metrics } from "@/lib/drill/metrics";
 import { keepQuotes } from "@/lib/drill/quotes";
 import { offerThird } from "@/lib/drill/retry";
 import { createStore, label } from "@/lib/drill/store";
+import { cleanCompare } from "@/lib/drill/story";
+import { createSyncedStorage } from "@/lib/drill/sync";
 import {
   GENERAL,
   type Audio,
   type Deps,
   type Question,
+  type StoryRef,
   type Take,
 } from "@/lib/drill/types";
 import { Answer } from "./Answer";
@@ -35,37 +38,81 @@ export function fmt(template: string, vars: Record<string, string | number>): st
 // Runs the interview drill flow: profile, library, answer, check transcript, feedback.
 export function DrillApp({ deps }: { deps: Deps }) {
   const { t } = useLanguage();
-  const store = useMemo(() => createStore(localStorage), []);
+  const sync = useMemo(() => createSyncedStorage(localStorage, deps.loadState, deps.saveState), []);
+  const store = useMemo(() => createStore(sync), [sync]);
   const [screen, setScreen] = useState<Screen>(() =>
     store.profile() ? { kind: "library" } : { kind: "profile" },
   );
   const [folderId, setFolderId] = useState(GENERAL.id);
   const [recording, setRecording] = useState(false);
+  const [stories, setStories] = useState<StoryRef[]>([]);
   const [, setTick] = useState(0);
   const refresh = () => setTick((n) => n + 1);
   const hasProfile = store.profile() !== null;
 
+  useEffect(() => {
+    let alive = true;
+    sync.start().then((replaced) => {
+      if (!alive || !replaced) return;
+      refresh();
+      setScreen((s) => {
+        if (store.profile()) return s.kind === "profile" ? { kind: "library" } : s;
+        return { kind: "profile" };
+      });
+    });
+    return () => {
+      alive = false;
+    };
+  }, [sync, store]);
+
+  useEffect(() => {
+    let alive = true;
+    deps.listStories().then(
+      (list) => {
+        if (alive) setStories(list);
+      },
+      () => {
+        if (alive) setStories([]);
+      },
+    );
+    return () => {
+      alive = false;
+    };
+  }, [deps.listStories]);
+
   const last = (q: Question) => store.takes(q.id).at(-1);
 
-  // Reviews the confirmed transcript and saves the take.
+  // Reviews the confirmed transcript, then compares with the linked story and saves the take.
   async function review(q: Question, transcript: string, audio: Audio) {
-    const folder = store.folders().find((f) => f.id === q.folderId);
-    const previous = last(q);
+    const current = store.questions(q.folderId).find((x) => x.id === q.id) ?? q;
+    const folder = store.folders().find((f) => f.id === current.folderId);
+    const previous = last(current);
     const raw = await deps.review({
-      question: q.text,
-      sample: q.sample,
+      question: current.text,
+      sample: current.sample,
       resume: store.profile()?.resume ?? "",
       jobDescription: folder?.jobDescription,
       transcript,
       previousMainFix: previous?.feedback.mainFix.slice(0, 500),
     });
-    const take = store.addTake(q.id, {
+    const storyId = current.storyId;
+    let compared = null;
+    if (storyId) {
+      try {
+        compared = cleanCompare(await deps.compareStory(storyId, transcript));
+      } catch {
+        compared = null;
+      }
+    }
+    const title = current.storyTitle ?? stories.find((s) => s.id === storyId)?.title ?? "";
+    const take = store.addTake(current.id, {
       transcript,
       seconds: audio.seconds,
       metrics: metrics(transcript, audio.seconds),
       feedback: keepQuotes(raw, transcript),
+      ...(compared ? { story: { ...compared, title } } : {}),
     });
-    setScreen({ kind: "feedback", q, take });
+    setScreen({ kind: "feedback", q: current, take });
   }
 
   function body() {
@@ -131,16 +178,17 @@ export function DrillApp({ deps }: { deps: Deps }) {
           />
         );
       case "answer": {
-        const prev = last(screen.q);
         const list = store.questions(screen.q.folderId);
-        const at = list.findIndex((x) => x.id === screen.q.id);
+        const q = list.find((x) => x.id === screen.q.id) ?? screen.q;
+        const prev = last(q);
+        const at = list.findIndex((x) => x.id === q.id);
         const go = (k: number) =>
           list[k] ? () => setScreen({ kind: "answer", q: list[k] }) : undefined;
-        const folder = store.folders().find((f) => f.id === screen.q.folderId) ?? GENERAL;
+        const folder = store.folders().find((f) => f.id === q.folderId) ?? GENERAL;
         return (
           <Answer
-            key={screen.q.id}
-            question={screen.q.text}
+            key={q.id}
+            question={q.text}
             folder={label(folder)}
             onPrev={go(at - 1)}
             onNext={go(at + 1)}
@@ -148,9 +196,16 @@ export function DrillApp({ deps }: { deps: Deps }) {
             pinned={prev?.feedback.mainFix}
             recorder={deps.recorder}
             onRecordingChange={setRecording}
-            onDone={(audio) => setScreen({ kind: "check", q: screen.q, audio })}
+            stories={stories}
+            storyId={q.storyId}
+            storyTitle={q.storyTitle}
+            onStoryChange={(storyId, storyTitle) => {
+              store.setStory(q.id, storyId, storyTitle);
+              refresh();
+            }}
+            onDone={(audio) => setScreen({ kind: "check", q, audio })}
             onBack={() => {
-              setFolderId(screen.q.folderId);
+              setFolderId(q.folderId);
               setScreen({ kind: "library" });
             }}
           />

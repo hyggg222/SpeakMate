@@ -424,4 +424,218 @@ describe("DrillApp", () => {
     const secondCall = (deps.review as ReturnType<typeof vi.fn>).mock.calls[1][0];
     expect(secondCall.previousMainFix).toHaveLength(500);
   });
+
+  it("links a story, keeps it after reload, and compares takes against it", async () => {
+    const user = userEvent.setup();
+    const deps = fakes();
+    const { unmount } = renderApp(deps);
+    await saveResume(user);
+    await addJobQuestion(user);
+    await user.click(screen.getByRole("button", { name: "Practise: Why Shopee?" }));
+
+    const select = await screen.findByLabelText("Your story");
+    expect(within(select).getByRole("option", { name: "No story" })).toBeInTheDocument();
+    expect(within(select).getByRole("option", { name: "Redis outage" })).toBeInTheDocument();
+    expect(within(select).getByRole("option", { name: "Team conflict" })).toBeInTheDocument();
+    await user.selectOptions(select, "s1");
+
+    unmount();
+    renderApp(deps);
+    await user.click(screen.getByRole("button", { name: "Shopee · Backend intern" }));
+    await user.click(screen.getByRole("button", { name: "Practise: Why Shopee?" }));
+    expect(await screen.findByLabelText("Your story")).toHaveValue("s1");
+
+    await user.click(screen.getByRole("button", { name: "Record" }));
+    await user.click(screen.getByRole("button", { name: "Stop" }));
+    const box = await screen.findByLabelText("Transcript");
+    await user.clear(box);
+    await user.type(box, "I restarted Redis");
+    await user.click(screen.getByRole("button", { name: "Get feedback" }));
+
+    expect(await screen.findByRole("heading", { name: "Feedback · take 1" })).toBeInTheDocument();
+    expect(deps.compareStory).toHaveBeenCalledWith("s1", "I restarted Redis");
+    const section = screen.getByRole("heading", { name: "Against your story" }).closest("div")!;
+    expect(within(section).getByText(/Redis outage/)).toBeInTheDocument();
+    expect(within(section).getByText(/72%/)).toBeInTheDocument();
+    expect(within(section).getByText(/Result - no number for recovery time/)).toBeInTheDocument();
+    expect(within(section).getByText(/Mentioned post-mortem checklist/)).toBeInTheDocument();
+    expect(within(section).getByText(/Good action steps/)).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Next question in folder" }));
+    await user.click(screen.getByRole("button", { name: "View best take: Why Shopee?" }));
+    expect(screen.getByRole("heading", { name: "Against your story" })).toBeInTheDocument();
+  });
+
+  it("shows feedback without story section or alert when compare fails", async () => {
+    const user = userEvent.setup();
+    const deps = fakes();
+    deps.compareStory.mockRejectedValueOnce(new Error("boom"));
+    renderApp(deps);
+    await saveResume(user);
+    await addJobQuestion(user);
+    await user.click(screen.getByRole("button", { name: "Practise: Why Shopee?" }));
+    await user.selectOptions(await screen.findByLabelText("Your story"), "s1");
+    await recordAndReview(user);
+
+    expect(await screen.findByRole("heading", { name: "Feedback · take 1" })).toBeInTheDocument();
+    expect(deps.compareStory).toHaveBeenCalledWith("s1", "um I like Shopee");
+    expect(screen.queryByRole("heading", { name: "Against your story" })).toBeNull();
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("keeps a linked story missing from the list so it can be cleared and keeps its title", async () => {
+    const user = userEvent.setup();
+    const deps = fakes();
+    const { unmount } = renderApp(deps);
+    await saveResume(user);
+    await addJobQuestion(user);
+    await user.click(screen.getByRole("button", { name: "Practise: Why Shopee?" }));
+    await user.selectOptions(await screen.findByLabelText("Your story"), "s1");
+    unmount();
+
+    const newerDeps = fakes();
+    newerDeps.listStories.mockResolvedValueOnce([{ id: "s2", title: "Team conflict" }]);
+    renderApp(newerDeps);
+    await user.click(screen.getByRole("button", { name: "Shopee · Backend intern" }));
+    await user.click(screen.getByRole("button", { name: "Practise: Why Shopee?" }));
+
+    const select = await screen.findByLabelText("Your story");
+    expect(select).toHaveValue("s1");
+    expect(within(select).getByRole("option", { name: "Redis outage" })).toBeInTheDocument();
+    await recordAndReview(user);
+    expect(await screen.findByRole("heading", { name: "Against your story" })).toBeInTheDocument();
+    expect(screen.getByText(/Redis outage · 72% covered/)).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Try again" }));
+    await user.selectOptions(await screen.findByLabelText("Your story"), "");
+    expect(screen.getByLabelText("Your story")).toHaveValue("");
+  });
+
+  it("does not call compareStory when review fails", async () => {
+    const user = userEvent.setup();
+    const deps = fakes();
+    deps.review.mockRejectedValueOnce(new Error("rate limited"));
+    renderApp(deps);
+    await saveResume(user);
+    await addJobQuestion(user);
+    await user.click(screen.getByRole("button", { name: "Practise: Why Shopee?" }));
+    await user.selectOptions(await screen.findByLabelText("Your story"), "s1");
+    await recordAndReview(user);
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(/Feedback failed/);
+    expect(deps.compareStory).not.toHaveBeenCalled();
+  });
+
+  it("waits for review to succeed before calling compareStory", async () => {
+    const user = userEvent.setup();
+    const deps = fakes();
+    const originalReview = deps.review.getMockImplementation()!;
+    let resolveReview: (() => void) | undefined;
+    deps.review.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolveReview = () => resolve(originalReview());
+        }),
+    );
+    renderApp(deps);
+    await saveResume(user);
+    await addJobQuestion(user);
+    await user.click(screen.getByRole("button", { name: "Practise: Why Shopee?" }));
+    await user.selectOptions(await screen.findByLabelText("Your story"), "s1");
+    await recordAndReview(user);
+
+    await waitFor(() => expect(deps.review).toHaveBeenCalledTimes(1));
+    expect(deps.compareStory).not.toHaveBeenCalled();
+    resolveReview?.();
+    expect(await screen.findByRole("heading", { name: "Against your story" })).toBeInTheDocument();
+    expect(deps.compareStory).toHaveBeenCalledWith("s1", "um I like Shopee");
+  });
+
+  it("ignores a malformed compare result so feedback and View best stay safe", async () => {
+    const user = userEvent.setup();
+    const deps = fakes();
+    deps.compareStory.mockResolvedValueOnce({
+      coverageScore: null as unknown as number,
+      missedParts: [],
+      addedParts: [],
+      feedback: { bad: true } as unknown as string,
+    });
+    renderApp(deps);
+    await saveResume(user);
+    await addJobQuestion(user);
+    await user.click(screen.getByRole("button", { name: "Practise: Why Shopee?" }));
+    await user.selectOptions(await screen.findByLabelText("Your story"), "s1");
+    await recordAndReview(user);
+
+    expect(await screen.findByRole("heading", { name: "Feedback · take 1" })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Against your story" })).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Next question in folder" }));
+    await user.click(screen.getByRole("button", { name: "View best take: Why Shopee?" }));
+    expect(screen.getByRole("heading", { name: "Feedback · take 1" })).toBeInTheDocument();
+  });
+
+  it("does not call compareStory when no story is selected", async () => {
+    const user = userEvent.setup();
+    const deps = fakes();
+    renderApp(deps);
+    await saveResume(user);
+    await addJobQuestion(user);
+    await user.click(screen.getByRole("button", { name: "Practise: Why Shopee?" }));
+    await recordAndReview(user);
+
+    expect(await screen.findByRole("heading", { name: "Feedback · take 1" })).toBeInTheDocument();
+    expect(deps.compareStory).not.toHaveBeenCalled();
+    expect(screen.queryByRole("heading", { name: "Against your story" })).toBeNull();
+  });
+
+  it("shows a link to /stories when listing stories fails", async () => {
+    const user = userEvent.setup();
+    const deps = fakes();
+    deps.listStories.mockRejectedValueOnce(new Error("offline"));
+    renderApp(deps);
+    await saveResume(user);
+    await addJobQuestion(user);
+    await user.click(screen.getByRole("button", { name: "Practise: Why Shopee?" }));
+
+    const link = await screen.findByRole("link", { name: "No stories yet" });
+    expect(link).toHaveAttribute("href", "/stories");
+    expect(screen.queryByLabelText("Your story")).toBeNull();
+  });
+
+  it("shows data loaded from loadState in the library", async () => {
+    const deps = fakes();
+    deps.loadState.mockResolvedValueOnce({
+      data: {
+        profile: { resume: "Server resume", updatedAt: "2026-12-26T00:00:00.000Z" },
+        folders: [],
+        questions: [{ id: "q-srv", folderId: "general", text: "Loaded from server?" }],
+        takes: [],
+      },
+      userId: "u1",
+    });
+    renderApp(deps);
+
+    expect(await screen.findByRole("heading", { name: "Library" })).toBeInTheDocument();
+    expect(await screen.findByText("Loaded from server?")).toBeInTheDocument();
+  });
+
+  it("shows the profile screen when switching to a user with no server data", async () => {
+    localStorage.setItem("speakmate:drill:v1:owner", "user-a");
+    localStorage.setItem(
+      "speakmate:drill:v1",
+      JSON.stringify({
+        profile: { resume: "User A resume", updatedAt: "2026-12-26T00:00:00.000Z" },
+        folders: [],
+        questions: [{ id: "q-a", folderId: "general", text: "User A question" }],
+        takes: [],
+      }),
+    );
+    const deps = fakes();
+    deps.loadState.mockResolvedValueOnce({ data: null, userId: "user-b" });
+    renderApp(deps);
+
+    expect(await screen.findByRole("heading", { name: "Profile" })).toBeInTheDocument();
+    expect(screen.getByLabelText("Resume")).toHaveValue("");
+    expect(screen.queryByRole("button", { name: "Library" })).toBeNull();
+  });
 });

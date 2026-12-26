@@ -743,6 +743,56 @@ export class DatabaseService {
     // ----------------------------------------------------------------
 
     // ----------------------------------------------------------------
+    // Interview Drill State
+    // ----------------------------------------------------------------
+
+    // Loads the saved drill state document for a user, or null if none exists.
+    async getDrillState(userId: string): Promise<{ data: any; updatedAt: string } | null> {
+        try {
+            const { data, error } = await supabase
+                .from('drill_state')
+                .select('data, updated_at')
+                .eq('user_id', userId)
+                .single();
+            if (error) {
+                if (this.isTableMissing(error)) return null;
+                if (error.code === 'PGRST116') return null; // not found
+                throw error;
+            }
+            return { data: data.data, updatedAt: data.updated_at };
+        } catch (err) {
+            console.error('[DatabaseService] getDrillState failed:', err);
+            throw err;
+        }
+    }
+
+    // Upserts a user's drill state document and returns the updated timestamp.
+    async saveDrillState(userId: string, state: any): Promise<string> {
+        try {
+            const updatedAt = new Date().toISOString();
+            const { data, error } = await supabase
+                .from('drill_state')
+                .upsert(
+                    {
+                        user_id: userId,
+                        data: state,
+                        updated_at: updatedAt,
+                    },
+                    { onConflict: 'user_id' }
+                )
+                .select('updated_at')
+                .single();
+            if (error) {
+                throw error;
+            }
+            return data.updated_at;
+        } catch (err) {
+            console.error('[DatabaseService] saveDrillState failed:', err);
+            throw err;
+        }
+    }
+
+    // ----------------------------------------------------------------
     // Mentor Ni Chat
     // ----------------------------------------------------------------
 

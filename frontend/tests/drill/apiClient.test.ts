@@ -93,4 +93,77 @@ describe("apiClient drill methods", () => {
       }),
     ).rejects.toThrow("Failed to review answer");
   });
+
+  it("compareWithStoryBank omits sessionId when null", async () => {
+    const fetchMock = vi.fn(async () => ({
+      ok: true,
+      json: async () => ({
+        data: { coverageScore: 80, missedParts: [], addedParts: [], feedback: "Good" },
+      }),
+    }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    await apiClient.compareWithStoryBank("s1", null, "my answer");
+    const [, firstInit] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+    const firstBody = JSON.parse(firstInit.body as string);
+    expect(firstBody).toEqual({ storyId: "s1", transcript: "my answer" });
+    expect("sessionId" in firstBody).toBe(false);
+
+    await apiClient.compareWithStoryBank("s1", "sess-1", "my answer");
+    const [, secondInit] = fetchMock.mock.calls[1] as unknown as [string, RequestInit];
+    expect(JSON.parse(secondInit.body as string)).toEqual({
+      storyId: "s1",
+      sessionId: "sess-1",
+      transcript: "my answer",
+    });
+  });
+
+  it("drillGetState fetches /practice/drill/state", async () => {
+    const payload = { data: null, updatedAt: null, userId: "u1" };
+    const fetchMock = vi.fn(async () => ({
+      ok: true,
+      json: async () => payload,
+    }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    const out = await apiClient.drillGetState();
+
+    expect(out).toEqual(payload);
+    const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toMatch(/\/practice\/drill\/state$/);
+    expect((init.headers as Record<string, string>)["X-Language"]).toBe("en");
+  });
+
+  it("drillSaveState puts JSON data with ownerId to /practice/drill/state", async () => {
+    const data = { profile: null, folders: [], questions: [], takes: [] };
+    const fetchMock = vi.fn(async () => ({
+      ok: true,
+      json: async () => ({ updatedAt: "2026-12-26T00:00:00.000Z" }),
+    }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    const out = await apiClient.drillSaveState(data, "u1");
+
+    expect(out).toEqual({ updatedAt: "2026-12-26T00:00:00.000Z" });
+    const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toMatch(/\/practice\/drill\/state$/);
+    expect(init.method).toBe("PUT");
+    expect((init.headers as Record<string, string>)["Content-Type"]).toBe("application/json");
+    expect(JSON.parse(init.body as string)).toEqual({ data, ownerId: "u1" });
+  });
+
+  it("drillSaveState attaches status on 409 owner mismatch", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => ({
+        ok: false,
+        status: 409,
+        json: async () => ({ error: "Owner mismatch" }),
+      })),
+    );
+
+    await expect(
+      apiClient.drillSaveState({ profile: null, folders: [], questions: [], takes: [] }, "u1"),
+    ).rejects.toMatchObject({ message: "Owner mismatch", status: 409 });
+  });
 });

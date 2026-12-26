@@ -17,6 +17,18 @@ const deps: Deps = {
   transcribe: async (audio) => ({ transcript: await apiClient.drillTranscribe(audio.blob) }),
   review: (input) => apiClient.drillReview(input),
   readPdf,
+  listStories: async () => {
+    const { data } = await apiClient.listStories({ limit: 100 });
+    return data.map((s) => ({ id: s.id, title: s.title }));
+  },
+  compareStory: (storyId, transcript) => apiClient.compareWithStoryBank(storyId, null, transcript),
+  loadState: async () => {
+    const { data, userId } = await apiClient.drillGetState();
+    return { data, userId };
+  },
+  saveState: async (data, ownerId) => {
+    await apiClient.drillSaveState(data, ownerId);
+  },
 };
 
 export default function InterviewPage() {

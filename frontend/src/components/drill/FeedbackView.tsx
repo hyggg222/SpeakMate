@@ -135,6 +135,40 @@ export function FeedbackView(p: { take: Take; previous?: Take; best?: Take; acti
           </div>
         )}
 
+        {p.take.story && (
+          <div className="space-y-2">
+            <h3 className="text-xs font-semibold text-slate-500">
+              {t("drill.story.section")}
+            </h3>
+            <p className="text-sm font-semibold text-slate-800">
+              {p.take.story.title} · {fmt(t("drill.story.coverage"), { pct: p.take.story.coverageScore })}
+            </p>
+            {p.take.story.feedback && (
+              <p className="text-sm text-slate-700">{p.take.story.feedback}</p>
+            )}
+            {p.take.story.missedParts.length > 0 && (
+              <div className="space-y-1">
+                <p className="text-xs font-semibold text-slate-500">{t("drill.story.missed")}</p>
+                <ul className="pl-5 space-y-1 list-disc text-sm text-slate-700">
+                  {p.take.story.missedParts.map((part) => (
+                    <li key={part}>{part}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
+            {p.take.story.addedParts.length > 0 && (
+              <div className="space-y-1">
+                <p className="text-xs font-semibold text-slate-500">{t("drill.story.added")}</p>
+                <ul className="pl-5 space-y-1 list-disc text-sm text-slate-700">
+                  {p.take.story.addedParts.map((part) => (
+                    <li key={part}>{part}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </div>
+        )}
+
         <div className="space-y-1">
           <h3 className="text-xs font-semibold text-slate-500">{t("drill.feedback.worked")}</h3>
           <ul className="pl-5 space-y-1 list-disc text-sm text-slate-700">

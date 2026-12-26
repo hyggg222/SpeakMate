@@ -7,7 +7,7 @@ type Data = {
   takes: Take[];
 };
 
-const KEY = "speakmate:drill:v1";
+export const KEY = "speakmate:drill:v1";
 const empty = (): Data => ({ profile: null, folders: [], questions: [], takes: [] });
 
 // Folder name as shown in the library.
@@ -80,6 +80,22 @@ export function createStore(storage: Pick<Storage, "getItem" | "setItem">) {
       };
       change((d) => d.questions.push(q));
       return q;
+    },
+
+    // Links or clears a Story Bank story and its title on a question.
+    setStory(questionId: string, storyId?: string, storyTitle?: string) {
+      change((d) => {
+        const q = d.questions.find((x) => x.id === questionId);
+        if (!q) return;
+        if (storyId) {
+          q.storyId = storyId;
+          if (storyTitle) q.storyTitle = storyTitle;
+          else delete q.storyTitle;
+        } else {
+          delete q.storyId;
+          delete q.storyTitle;
+        }
+      });
     },
 
     // Number of takes recorded today, by local date.

@@ -40,6 +40,21 @@ export function fakes(
       return feedback(mainFixes[Math.min(k, mainFixes.length - 1)], extra[k]);
     }),
     readPdf: vi.fn(async (file: File) => `Text of ${file.name}`),
+    listStories: vi.fn(async () => [
+      { id: "s1", title: "Redis outage" },
+      { id: "s2", title: "Team conflict" },
+    ]),
+    compareStory: vi.fn(async () => ({
+      coverageScore: 72,
+      missedParts: ["Result - no number for recovery time"],
+      addedParts: ["Mentioned post-mortem checklist"],
+      feedback: "Good action steps; add the recovery metric.",
+    })),
+    loadState: vi.fn(async (): Promise<{ data: unknown | null; userId: string }> => ({
+      data: null,
+      userId: "u1",
+    })),
+    saveState: vi.fn(async () => {}),
   } satisfies Deps;
   return deps;
 }

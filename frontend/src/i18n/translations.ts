@@ -978,6 +978,13 @@ export const translations: Record<Lang, Record<string, string>> = {
     'drill.rule.iNotWe': 'Dùng “I”, không dùng “we”',
     'drill.rule.pace': 'Tốc độ 120–180 từ/phút',
     'drill.rule.fillers': 'Từ đệm từ 3 trở xuống trên 100 từ',
+    'drill.story.label': 'Câu chuyện của bạn',
+    'drill.story.none': 'Không chọn câu chuyện',
+    'drill.story.empty': 'Chưa có câu chuyện nào',
+    'drill.story.section': 'So với câu chuyện của bạn',
+    'drill.story.coverage': 'Đạt {pct}% nội dung',
+    'drill.story.missed': 'Còn thiếu',
+    'drill.story.added': 'Nói thêm',
   },
 
   en: {
@@ -1957,5 +1964,12 @@ export const translations: Record<Lang, Record<string, string>> = {
     'drill.rule.iNotWe': 'I, not we',
     'drill.rule.pace': 'Pace 120–180 words/min',
     'drill.rule.fillers': 'Fillers 3 or fewer per 100 words',
+    'drill.story.label': 'Your story',
+    'drill.story.none': 'No story',
+    'drill.story.empty': 'No stories yet',
+    'drill.story.section': 'Against your story',
+    'drill.story.coverage': '{pct}% covered',
+    'drill.story.missed': 'Missed',
+    'drill.story.added': 'Added',
   },
 }

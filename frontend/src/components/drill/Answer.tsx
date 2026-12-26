@@ -1,7 +1,8 @@
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { useLanguage } from "@/context/LanguageContext";
 import { PARTS } from "@/lib/drill/framework";
-import type { Audio, Recorder } from "@/lib/drill/types";
+import type { Audio, Recorder, StoryRef } from "@/lib/drill/types";
 import { fmt } from "./DrillApp";
 
 const PHRASE_KEYS = [
@@ -22,6 +23,10 @@ type Props = {
   onPrev?: () => void;
   onNext?: () => void;
   onRecordingChange?: (recording: boolean) => void;
+  stories?: StoryRef[];
+  storyId?: string;
+  storyTitle?: string;
+  onStoryChange?: (storyId?: string, storyTitle?: string) => void;
 };
 
 const TARGET = 120;
@@ -263,6 +268,52 @@ export function Answer(p: Props) {
               </ul>
             </details>
             <p className="text-xs text-slate-500">{t("drill.answer.sampleAfter")}</p>
+            <div className="pt-3 border-t border-slate-200 space-y-1.5">
+              {(() => {
+                const loaded = p.stories ?? [];
+                const missing = p.storyId && !loaded.some((s) => s.id === p.storyId);
+                const options = missing
+                  ? [{ id: p.storyId!, title: p.storyTitle ?? "" }, ...loaded]
+                  : loaded;
+                if (options.length === 0) {
+                  return (
+                    <p className="text-xs text-slate-500">
+                      <Link
+                        href="/stories"
+                        className="font-semibold underline"
+                        style={{ color: "var(--teal)" }}
+                      >
+                        {t("drill.story.empty")}
+                      </Link>
+                    </p>
+                  );
+                }
+                return (
+                  <>
+                    <label htmlFor="story" className="block text-xs font-semibold text-slate-500">
+                      {t("drill.story.label")}
+                    </label>
+                    <select
+                      id="story"
+                      value={p.storyId ?? ""}
+                      onChange={(e) => {
+                        const id = e.target.value || undefined;
+                        const title = id ? options.find((s) => s.id === id)?.title : undefined;
+                        p.onStoryChange?.(id, title);
+                      }}
+                      className="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm bg-white text-slate-800 focus:outline-none focus:ring-2 focus:ring-[var(--teal)]/30"
+                    >
+                      <option value="">{t("drill.story.none")}</option>
+                      {options.map((s) => (
+                        <option key={s.id} value={s.id}>
+                          {s.title}
+                        </option>
+                      ))}
+                    </select>
+                  </>
+                );
+              })()}
+            </div>
           </div>
         </section>
       </div>

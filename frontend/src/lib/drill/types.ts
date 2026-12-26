@@ -12,7 +12,24 @@ export type Metrics = {
 
 export type Folder = { id: string; company: string; role: string; jobDescription?: string };
 
-export type Question = { id: string; folderId: string; text: string; sample?: string };
+export type Question = {
+  id: string;
+  folderId: string;
+  text: string;
+  sample?: string;
+  storyId?: string;
+  storyTitle?: string;
+};
+
+export type StoryRef = { id: string; title: string };
+
+export type StoryCompare = {
+  coverageScore: number;
+  missedParts: string[];
+  addedParts: string[];
+  feedback: string;
+  suggestedUpdates?: string;
+};
 
 export type PartName = "Claim" | "Situation" | "Action" | "Result" | "Reflect" | "Link";
 
@@ -42,6 +59,7 @@ export type Take = {
   seconds: number;
   metrics: Metrics;
   feedback: Feedback;
+  story?: StoryCompare & { title: string };
   createdAt: string;
 };
 
@@ -65,5 +83,9 @@ export type Deps = {
   transcribe: (audio: Audio) => Promise<{ transcript: string }>;
   review: (input: ReviewInput) => Promise<Feedback>;
   readPdf: (file: File) => Promise<string>;
+  listStories: () => Promise<StoryRef[]>;
+  compareStory: (storyId: string, transcript: string) => Promise<StoryCompare>;
+  loadState: () => Promise<{ data: unknown | null; userId: string }>;
+  saveState: (data: unknown, ownerId: string) => Promise<void>;
   demo?: boolean;
 };

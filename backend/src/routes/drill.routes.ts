@@ -1,19 +1,29 @@
-import { Router, Request, Response, NextFunction } from 'express';
+import express, { Router, Request, Response, NextFunction } from 'express';
 import multer from 'multer';
 import rateLimit from 'express-rate-limit';
 import { DrillController } from '../controllers/drill.controller';
-import { authOptional } from '../middleware/auth.middleware';
+import { authOptional, authRequired } from '../middleware/auth.middleware';
 import { validate } from '../middleware/validate.middleware';
-import { drillReviewSchema } from '../validators/drill.validators';
+import { drillReviewSchema, drillStateSchema } from '../validators/drill.validators';
 
 const router = Router();
 const drillController = new DrillController();
+
+export const drillStateJson = express.json({ limit: '2mb' });
 
 const MAX_AUDIO_BYTES = 10 * 1024 * 1024;
 
 const drillLimiter = rateLimit({
     windowMs: 60 * 1000,
     max: 20,
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: { error: 'Too many requests. Please try again in a minute.' },
+});
+
+const drillStateLimiter = rateLimit({
+    windowMs: 60 * 1000,
+    max: 60,
     standardHeaders: true,
     legacyHeaders: false,
     message: { error: 'Too many requests. Please try again in a minute.' },
@@ -52,6 +62,14 @@ router.post('/transcribe', drillLimiter, uploadAudio, (req, res) =>
 
 router.post('/review', drillLimiter, validate(drillReviewSchema), (req, res) =>
     drillController.review(req, res)
+);
+
+router.get('/state', authRequired, (req, res) =>
+    drillController.getState(req, res)
+);
+
+router.put('/state', authRequired, drillStateLimiter, validate(drillStateSchema), (req, res) =>
+    drillController.saveState(req, res)
 );
 
 export default router;
