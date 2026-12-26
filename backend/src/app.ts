@@ -48,6 +48,7 @@ try {
 
 // Init express
 const app = express();
+app.set('trust proxy', 1);
 const port = config.port;
 
 // Middleware — allow all origins; use ALLOWED_ORIGINS only to add extra restrictions if needed
