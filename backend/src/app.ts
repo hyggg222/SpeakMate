@@ -3,6 +3,7 @@ import cors from 'cors';
 import { config } from './config/env';
 import multer from 'multer';
 import practiceRoutes from './routes/practice.routes';
+import drillRoutes, { drillStateJson } from './routes/drill.routes';
 import internalRoutes from './routes/internal.routes';
 import storybankRoutes from './routes/storybank.routes';
 import mentorChatRoutes from './routes/mentor-chat.routes';
@@ -47,6 +48,7 @@ try {
 
 // Init express
 const app = express();
+app.set('trust proxy', 1);
 const port = config.port;
 
 // Middleware — allow all origins; use ALLOWED_ORIGINS only to add extra restrictions if needed
@@ -59,6 +61,7 @@ app.use(cors({
         callback(null, true);
     }
 }));
+app.use('/api/practice/drill/state', drillStateJson);
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
@@ -80,6 +83,7 @@ app.use((req, _res, next) => {
 });
 
 // Routes
+app.use('/api/practice/drill', drillRoutes);
 app.use('/api/practice', practiceRoutes);
 app.use('/api/internal', internalRoutes);
 app.use('/api/storybank', storybankRoutes);

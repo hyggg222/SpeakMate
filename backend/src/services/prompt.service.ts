@@ -1,5 +1,6 @@
 import * as fs from 'fs';
 import * as path from 'path';
+import type { DrillReviewInput } from '../contracts/data.contracts';
 
 export type Lang = 'vi' | 'en';
 
@@ -46,6 +47,7 @@ export class PromptService {
             'eval_comment',
             'gamification', 'challenge_user',
             'feedback_analysis', 'realworld_feedback_analysis',
+            'drill_review', 'drill_review_user',
         ];
         for (const name of critical) {
             this.getTemplate(name, 'vi');
@@ -326,6 +328,39 @@ export class PromptService {
             framework,
             frameworkFields: fields,
             rawInput,
+        });
+    }
+
+    // ──────────────────────────────────────────────────────────────────────
+    // Interview drill review prompts (DrillAgent)
+    // ──────────────────────────────────────────────────────────────────────
+
+    getDrillReviewSystemPrompt(language: Lang = 'vi'): string {
+        return this.getTemplate('drill_review', language);
+    }
+
+    buildDrillReviewUserPrompt(input: DrillReviewInput, language: Lang = 'vi'): string {
+        const isEn = language === 'en';
+        const sampleSection = input.sample
+            ? `\n\n${isEn ? 'Sample answer' : 'Câu trả lời mẫu'}:\n${input.sample}`
+            : '';
+        const resumeSection = input.resume
+            ? `\n\n${isEn ? 'Resume' : 'CV / Hồ sơ'}:\n${input.resume}`
+            : '';
+        const jobDescriptionSection = input.jobDescription
+            ? `\n\n${isEn ? 'Job description' : 'Mô tả công việc'}:\n${input.jobDescription}`
+            : '';
+        const previousMainFixSection = input.previousMainFix
+            ? `\n\n${isEn ? 'Previous main fix' : 'Điểm sửa chính ở lần trước'}:\n${input.previousMainFix}`
+            : '';
+
+        return this.render(this.getTemplate('drill_review_user', language), {
+            question: input.question,
+            transcript: input.transcript,
+            sampleSection,
+            resumeSection,
+            jobDescriptionSection,
+            previousMainFixSection,
         });
     }
 }

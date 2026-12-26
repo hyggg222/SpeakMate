@@ -1,0 +1,7 @@
+Câu hỏi:
+{{question}}
+
+Transcript của ứng viên:
+{{transcript}}{{sampleSection}}{{resumeSection}}{{jobDescriptionSection}}{{previousMainFixSection}}
+
+Hãy đánh giá câu trả lời này theo khung CEL + STARR và CHỈ trả về JSON object.

@@ -1,0 +1,7 @@
+Question:
+{{question}}
+
+Candidate transcript:
+{{transcript}}{{sampleSection}}{{resumeSection}}{{jobDescriptionSection}}{{previousMainFixSection}}
+
+Review this answer using the CEL + STARR rubric and return ONLY the JSON object.

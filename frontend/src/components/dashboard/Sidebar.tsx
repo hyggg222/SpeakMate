@@ -1,6 +1,6 @@
 "use client";
 
-import { History, FileText, MessageCircle, Settings, LogOut, Share2, Target, Menu, X, Headphones } from "lucide-react";
+import { History, FileText, MessageCircle, Settings, LogOut, Share2, Target, Menu, X, Headphones, Mic } from "lucide-react";
 import { cn } from "@/lib/utils";
 import Link from "next/link";
 import Image from "next/image";
@@ -23,6 +23,7 @@ export default function Sidebar() {
     { icon: Share2, label: t('nav.share'), href: "/feedback/new" },
     { icon: Target, label: t('nav.challenges'), href: "/challenges" },
     { icon: FileText, label: t('nav.stories'), href: "/stories" },
+    { icon: Mic, label: t('nav.interview'), href: "/interview" },
     { icon: Headphones, label: t('nav.realworld'), href: "/realworld" },
     { icon: History, label: t('nav.history'), href: "/history" },
     { icon: Settings, label: t('nav.settings'), href: "/settings" },

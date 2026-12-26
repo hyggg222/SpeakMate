@@ -1,26 +1,5 @@
-import { createClient } from '@supabase/supabase-js';
-import { config } from '../config/env';
+import { supabase } from '../config/supabase';
 import { FullScenarioContext } from '../contracts/data.contracts';
-
-// Admin client — uses service key; RLS is bypassed.
-// Auth-level access control is handled by middleware before reaching this service.
-
-const supabaseUrl = config.supabaseUrl;
-const supabaseKey = config.supabaseKey;
-
-// Wrap fetch with a timeout so Supabase network failures fail fast (not 75s TCP timeout on Windows)
-function fetchWithTimeout(url: RequestInfo | URL, options?: RequestInit): Promise<Response> {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 20000);
-    return (globalThis.fetch as typeof fetch)(url as RequestInfo, {
-        ...options,
-        signal: controller.signal,
-    }).finally(() => clearTimeout(timer));
-}
-
-const supabase = createClient(supabaseUrl, supabaseKey, {
-    global: { fetch: fetchWithTimeout }
-});
 
 export interface TurnData {
     userTranscript: string;
@@ -762,6 +741,56 @@ export class DatabaseService {
     // ----------------------------------------------------------------
     // Gamification (Challenges & EXP)
     // ----------------------------------------------------------------
+
+    // ----------------------------------------------------------------
+    // Interview Drill State
+    // ----------------------------------------------------------------
+
+    // Loads the saved drill state document for a user, or null if none exists.
+    async getDrillState(userId: string): Promise<{ data: any; updatedAt: string } | null> {
+        try {
+            const { data, error } = await supabase
+                .from('drill_state')
+                .select('data, updated_at')
+                .eq('user_id', userId)
+                .single();
+            if (error) {
+                if (this.isTableMissing(error)) return null;
+                if (error.code === 'PGRST116') return null; // not found
+                throw error;
+            }
+            return { data: data.data, updatedAt: data.updated_at };
+        } catch (err) {
+            console.error('[DatabaseService] getDrillState failed:', err);
+            throw err;
+        }
+    }
+
+    // Upserts a user's drill state document and returns the updated timestamp.
+    async saveDrillState(userId: string, state: any): Promise<string> {
+        try {
+            const updatedAt = new Date().toISOString();
+            const { data, error } = await supabase
+                .from('drill_state')
+                .upsert(
+                    {
+                        user_id: userId,
+                        data: state,
+                        updated_at: updatedAt,
+                    },
+                    { onConflict: 'user_id' }
+                )
+                .select('updated_at')
+                .single();
+            if (error) {
+                throw error;
+            }
+            return data.updated_at;
+        } catch (err) {
+            console.error('[DatabaseService] saveDrillState failed:', err);
+            throw err;
+        }
+    }
 
     // ----------------------------------------------------------------
     // Mentor Ni Chat
